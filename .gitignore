@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+backend/checkpoints/
+!backend/checkpoints/.gitkeep
+*.tfevents.*
+tb/
+.DS_Store
