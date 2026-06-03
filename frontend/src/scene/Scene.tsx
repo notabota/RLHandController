@@ -9,9 +9,9 @@ export function Scene() {
   return (
     <Canvas
       shadows
-      style={{ background: "#05070b" }}
+      style={{ background: "#05070b", width: "100%", height: "100%" }}
       camera={{ position: [0.9, 0.7, 0.9], fov: 45 }}
-      gl={{ antialias: true }}
+      gl={{ antialias: true, preserveDrawingBuffer: true }}
     >
       <fog attach="fog" args={["#05070b", 2.5, 7]} />
 

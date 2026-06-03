@@ -1,8 +1,7 @@
-"""Ensemble of forward-dynamics MLPs trained on (obs, action) -> next_obs.
-
-Variance across members at test time = epistemic uncertainty. Used as the OOD
-signal: novel object descriptors push (obs, action) outside the training
-distribution, so member predictions diverge.
+"""Train an ensemble of forward-dynamics models predicting the next observation
+from the current observation and action. Each member sees a different bootstrap
+resample, so their disagreement at test time estimates epistemic uncertainty:
+on objects outside the training distribution, the members' predictions diverge.
 """
 from __future__ import annotations
 
@@ -13,20 +12,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-
-class FwdModel(nn.Module):
-    def __init__(self, obs_dim: int, action_dim: int, hidden: int = 128):
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(obs_dim + action_dim, hidden),
-            nn.ReLU(),
-            nn.Linear(hidden, hidden),
-            nn.ReLU(),
-            nn.Linear(hidden, obs_dim),
-        )
-
-    def forward(self, obs: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
-        return self.net(torch.cat([obs, action], dim=-1))
+from backend.ood.fwd_ensemble_ood import FwdModel
 
 
 def main():
@@ -53,30 +39,28 @@ def main():
     loss_fn = nn.MSELoss()
     for m_idx in range(args.n_members):
         torch.manual_seed(100 + m_idx)
-        # bootstrap sample: each member sees a random subsample with replacement
-        idx_boot = torch.randint(0, n, (n,), device=args.device)
-        obs_m = obs[idx_boot]
-        act_m = act[idx_boot]
-        next_m = next_obs[idx_boot]
+        # bootstrap resample with replacement so each member sees different data
+        boot = torch.randint(0, n, (n,), device=args.device)
+        obs_m, act_m, next_m = obs[boot], act[boot], next_obs[boot]
 
         model = FwdModel(obs_dim, action_dim).to(args.device)
         opt = torch.optim.Adam(model.parameters(), lr=args.lr)
-        for epoch in range(args.epochs):
+        ep_loss = 0.0
+        for _ in range(args.epochs):
             perm = torch.randperm(n, device=args.device)
-            ep_loss = 0.0
-            batches = 0
+            ep_loss, batches = 0.0, 0
             for i in range(0, n, args.batch_size):
                 ids = perm[i : i + args.batch_size]
-                pred = model(obs_m[ids], act_m[ids])
-                loss = loss_fn(pred, next_m[ids])
+                loss = loss_fn(model(obs_m[ids], act_m[ids]), next_m[ids])
                 opt.zero_grad()
                 loss.backward()
                 opt.step()
                 ep_loss += loss.item()
                 batches += 1
+            ep_loss /= max(1, batches)
         path = out_dir / f"fwd_{m_idx:02d}.pt"
         torch.save({"state_dict": model.state_dict(), "obs_dim": obs_dim, "action_dim": action_dim}, path)
-        print(f"[fwd] member {m_idx} final epoch loss={ep_loss / max(1,batches):.5f} -> {path.name}")
+        print(f"member {m_idx}: loss {ep_loss:.5f} -> {path.name}")
 
 
 if __name__ == "__main__":

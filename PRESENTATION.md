@@ -1,74 +1,74 @@
-# Presentation Script — 2:45 total
+# Presentation Script: 2:45 total
 
 Pre-run checklist (before walking on stage):
 - backend venv activated, `PYTHONPATH` set
-- `python backend\server\demo_server.py` running, logs "no ensemble" should NOT appear
-- `cd frontend && npm run dev`, browser at `http://localhost:5173`, fullscreen (F11)
-- Dropdown reset to **In-dist red cube**
+- `python backend\server\demo_server.py` running, logs show ensemble loaded
+- `cd frontend && npm run dev`, browser at `http://localhost:5174`, fullscreen (F11)
+- Object dropdown reset to **In-dist red cube**
 - Policy toggled to **trained**
 - Training scrubber at 100%
-- Fallback MP4 on second monitor, paused at frame 0
+- Fallback PNGs (or short MP4) on second monitor, ready
 
 ---
 
-## 0:00 — 0:30 — MDP primer
+## 0:00 to 0:30: MDP primer
 
 Walk to lectern. Page already live.
 
-> "What you're seeing is a 3-DOF robotic arm learning to reach. The Markov
-> Decision Process is on-screen in real time: STATE on the left — joint
-> angles, velocities, end-effector and target positions. ACTION on the right —
-> the torque each joint applies. REWARD streams along the bottom — negative
-> distance plus a bonus on contact. The Bellman update under the state shows
-> V(s) ← r + γ·V(s') ticking through every frame."
+> "What you are seeing is a 3-DOF robotic arm learning to reach. The Markov
+> Decision Process is on-screen in real time: STATE on the left lists joint
+> angles, velocities, end-effector and target positions. ACTION on the right
+> shows the torque each joint applies. REWARD streams along the bottom: a
+> shaped progress signal that prefers shorter distance to the target. The
+> Bellman update under the state ticks live as V(s) <- r + gamma * V(s')."
 
-Move dropdown OBJECT once to reset — arm dives at fresh target. Reward bumps
-positive on touch.
+Move the object dropdown once to reset; the arm dives at a fresh target and
+the reward bumps positive on contact.
 
-## 0:30 — 1:30 — Policy progression (live "training")
+## 0:30 to 1:30: policy progression
 
-Drag TRAINING SCRUBBER from 100% → 0%. Arm devolves into random flailing.
+Drag TRAINING SCRUBBER from 100% to 0%. The arm devolves into random twitching.
 
-> "Here's the same arm at three checkpoints during PPO training: untrained,
+> "Here is the same agent at staged behaviour-cloning snapshots: untrained,
 > mid-training, and converged. This is what policy learning looks like over
-> time. Watch the reward curve."
+> time. Watch the cumulative reward curve when we put it back."
 
-Drag scrubber 0% → 30% → 70% → 100% slowly. Reward chart climbs each step.
+Drag the scrubber back 0% -> 30% -> 70% -> 100% slowly. Cumulative reward
+climbs in each step.
 
-## Grasp-and-lift
+## 1:30 to 2:00: grasp and lift
 
-In trained mode, when the end-effector reaches the cube the gripper closes, the
-cube glows green, the arm lifts it a few cm, and an OBJECT SECURED badge + green
-sparkle burst fire. Driven by reach distance; the server raises the target so
-the policy carries the object up.
+In trained mode and in-distribution, the end-effector reaches the cube, the
+gripper closes, the cube glows green, the OBJECT SECURED badge appears, and
+the arm raises the cube a few centimetres. Behind the scenes the server lifts
+the target so the policy carries the cube up.
 
-Tip: click **reset** between object swaps for the cleanest state — rapid
-switching while holding can leave a brief elevated OOD reading until it settles.
+## 2:00 to 2:30: out-of-distribution detection
 
-## 1:30 — 2:15 — Out-of-distribution detection (signature)
+Dropdown -> **Shape shift (sphere)**.
 
-Dropdown → **Color shift (green)**. OOD score climbs.
+> "Now the test: an object the policy has not been trained on. A five-member
+> forward-dynamics ensemble disagrees on how the next state should look. That
+> disagreement is the OOD signal."
 
-> "Now the test: we drop in an object the policy has never seen. The arm was
-> trained on red cubes. We give it a green cube. Five independent value-head
-> ensembles disagree on what to do — that disagreement is the OOD signal."
+Wait roughly two seconds for the smoothed score to cross the safety threshold.
 
-Dropdown → **Shape shift (sphere)**. OOD spikes past 0.78.
+> "Past the threshold, the arm refuses to act. It releases the object, freezes,
+> and surfaces a SAFE STOP banner. Epistemic uncertainty used as a safety
+> primitive, not as a post-hoc metric."
 
-> "Beyond a safety threshold, the arm refuses to act. It surfaces a SAFE STOP
-> banner and waits for a human. This is the contribution: epistemic
-> uncertainty as a safety primitive, not as a post-hoc metric."
+Press **reset**. The in-distribution red cube returns, OOD drops, the arm
+re-grasps cleanly.
 
-Dropdown → **Transparent**, then **Tiny**. OOD pulses, halo flickers red.
+## 2:30 to 2:45: interactive finale
 
-## 2:15 — 2:45 — Interactive finale
+> "We will let the audience pick the next object."
 
-> "We'll let the audience pick the next object."
+Take one suggestion, switch the dropdown. Press **slow-mo** for the closing
+beat. Press **normal** before any further interaction.
 
-Take one suggestion from audience, switch dropdown. Press **slow-mo**, dolly
-camera once. Final reach in slow motion.
-
-> "MDP, RL, OOD — all running on a laptop, all live."
+> "MDP, behaviour-cloned policy, deep ensemble OOD: all running on a laptop,
+> all live."
 
 End.
 
@@ -77,24 +77,26 @@ End.
 ## Risk plan
 
 | Symptom | Action |
-|---------|--------|
-| WS shows DISCONNECTED | F5 reload page; if persistent, restart `demo_server.py` |
-| 3D canvas black | F5 reload; if persistent, switch to fallback MP4 |
-| OOD score stuck at 0.000 | server failed to load ensemble — restart `demo_server.py` after `python backend\ood\calibrate.py` |
-| Arm freezes mid-talk | Click **reset**. If still stuck, click **random** policy then **trained** |
+|---|---|
+| WS shows DISCONNECTED | F5 reload page. If persistent, restart `demo_server.py` |
+| 3D canvas black | Close the tab and open a fresh one (browser WebGL contexts are limited per window) |
+| OOD stays low on a known OOD object | Wait for the arm to settle; OOD only updates when joint speed is below 1.5 rad/s |
+| Arm freezes mid-talk | Click **reset**. If still stuck, switch to **random** then back to **trained** |
 
-## Talking points (in order of importance)
+## Talking points (in priority order)
 
-1. The MDP is *visible*, not hidden in a paper. Every term in the Bellman
-   equation has a corresponding panel updating live.
-2. The OOD detector is **epistemic** (model disagreement), not **aleatoric**
-   (sensor noise). It tells us when the policy itself is unsure.
-3. The signal is built from the same value heads PPO already trains — no extra
-   network, no extra training stage beyond fitting more seeds.
-4. Safe-stop is policy-level, not env-level. The agent itself declines to act,
-   which is the alignment-relevant property.
+1. The MDP is visible, not hidden. Every term in the Bellman update has a
+   corresponding panel updating live.
+2. The OOD detector is epistemic (forward-model ensemble disagreement), not
+   aleatoric (sensor noise). It says when the policy is unsure.
+3. The signal is calibrated to the in-distribution data and gated to settled
+   states with hysteresis on the safe-stop, so it does not false-trigger on
+   the arm's own reach transients.
+4. Safe-stop is policy-level: the agent itself declines to act, which is the
+   alignment-relevant property.
 
 ## Stretch (if time)
 
-- Open MuJoCo viewer via `python -m mujoco.viewer --mjcf=...` for "raw" view
-- Open TensorBoard at `localhost:6006` showing the original training curves
+- Open the MuJoCo viewer via `python -m mujoco.viewer --mjcf=...` for the raw
+  unstyled physics.
+- Open TensorBoard at `localhost:6006` to show the BC training loss curves.

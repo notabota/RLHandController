@@ -1,7 +1,5 @@
-"""Train SAC on the reach env, save staged checkpoints.
-
-SAC is far more sample-efficient than PPO for continuous control. Position
-actuators in the env make this easy to converge.
+"""Train SAC on the reaching task. Evaluated as an alternative to behaviour
+cloning; kept for reference. Saves staged checkpoints during training.
 """
 from __future__ import annotations
 
@@ -11,12 +9,13 @@ from pathlib import Path
 import numpy as np
 from stable_baselines3 import SAC
 from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.noise import NormalActionNoise
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
 
 from backend.envs import ObjectDescriptor, make_env
 
 
-CHECKPOINT_FRACTIONS = (0.0, 0.20, 0.40, 0.60, 0.70, 0.85, 1.0)
+CHECKPOINT_FRACTIONS = (0.0, 0.20, 0.40, 0.70, 1.0)
 
 
 class StagedCheckpointCallback(BaseCallback):
@@ -33,9 +32,9 @@ class StagedCheckpointCallback(BaseCallback):
             and self.num_timesteps >= int(self.fractions[self._next_idx] * self.total_timesteps)
         ):
             frac = self.fractions[self._next_idx]
-            path = self.out_dir / f"ppo_reach_{int(frac * 100):03d}.zip"
+            path = self.out_dir / f"sac_reach_{int(frac * 100):03d}.zip"
             self.model.save(str(path))
-            print(f"[ckpt] saved {path.name} at step {self.num_timesteps}")
+            print(f"saved {path.name} at step {self.num_timesteps}")
             self._next_idx += 1
         return True
 
@@ -58,7 +57,6 @@ def main():
 
     vec = VecMonitor(SubprocVecEnv([env_fn(i) for i in range(args.n_envs)]))
 
-    from stable_baselines3.common.noise import NormalActionNoise
     n_actions = vec.action_space.shape[0]
     action_noise = NormalActionNoise(mean=np.zeros(n_actions), sigma=0.3 * np.ones(n_actions))
 
@@ -84,8 +82,8 @@ def main():
     cb = StagedCheckpointCallback(args.timesteps, out_dir)
     cb.model = model
     model.learn(total_timesteps=args.timesteps, callback=cb)
-    model.save(str(out_dir / "ppo_reach_final.zip"))
-    print(f"[done] final model -> {out_dir / 'ppo_reach_final.zip'}")
+    model.save(str(out_dir / "sac_reach_final.zip"))
+    print("saved sac_reach_final.zip")
 
 
 if __name__ == "__main__":

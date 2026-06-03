@@ -1,15 +1,11 @@
-"""Train PPO on the in-distribution ReachEnv and save staged checkpoints.
-
-Saves checkpoints at 0%, 30%, 60%, 90%, 100% of training plus a 70% checkpoint
-intended for the live "continue training" demo segment.
+"""Train PPO on the reaching task. Evaluated as an alternative to behaviour
+cloning; kept for reference. Saves staged checkpoints during training.
 """
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 
-import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
@@ -17,7 +13,7 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
 from backend.envs import ObjectDescriptor, make_env
 
 
-CHECKPOINT_FRACTIONS = (0.0, 0.30, 0.60, 0.70, 0.90, 1.0)
+CHECKPOINT_FRACTIONS = (0.0, 0.30, 0.60, 0.90, 1.0)
 
 
 class StagedCheckpointCallback(BaseCallback):
@@ -36,7 +32,7 @@ class StagedCheckpointCallback(BaseCallback):
             frac = self.fractions[self._next_idx]
             path = self.out_dir / f"ppo_reach_{int(frac * 100):03d}.zip"
             self.model.save(str(path))
-            print(f"[ckpt] saved {path.name} at step {self.num_timesteps}")
+            print(f"saved {path.name} at step {self.num_timesteps}")
             self._next_idx += 1
         return True
 
@@ -82,7 +78,7 @@ def main():
     cb.model = model
     model.learn(total_timesteps=args.timesteps, callback=cb)
     model.save(str(out_dir / "ppo_reach_final.zip"))
-    print(f"[done] final model -> {out_dir / 'ppo_reach_final.zip'}")
+    print("saved ppo_reach_final.zip")
 
 
 if __name__ == "__main__":

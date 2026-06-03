@@ -8,3 +8,7 @@ backend/checkpoints/
 *.tfevents.*
 tb/
 .DS_Store
+MUJOCO_LOG.TXT
+CSCI323-submission.zip
+assets/screenshots/
+*.pdf

@@ -128,7 +128,7 @@ export function Arm() {
                   <meshStandardMaterial color="#1c1e23" metalness={0.3} roughness={0.7} />
                 </mesh>
               </group>
-              {/* status orb (between fingers) — reflects OOD */}
+              {/* status orb (between fingers): reflects OOD */}
               <mesh position={[0.06, 0, 0]} castShadow>
                 <sphereGeometry args={[0.014, 24, 24]} />
                 <meshStandardMaterial

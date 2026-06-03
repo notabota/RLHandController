@@ -34,20 +34,18 @@ def main():
                 a = policy(torch.from_numpy(obs).float().unsqueeze(0)).squeeze(0).numpy()
             obs_list.append(obs.copy())
             act_list.append(a.copy())
-            obs, r, t, tr, info = env.step(a)
-            if tr:
+            obs, _, _, trunc, _ = env.step(a)
+            if trunc:
                 break
 
     obs_arr = np.array(obs_list, dtype=np.float32)
     act_arr = np.array(act_list, dtype=np.float32)
-    # match the server's velocity clamp
+    # match the velocity clamp the server applies before scoring
     obs_arr[:, 3:6] = np.clip(obs_arr[:, 3:6], -2.5, 2.5)
     scorer.calibrate(obs_arr, act_arr)
-    print(f"[calibrate-fwd] BC rollout mean={scorer._mean_in_dist:.5f} std={scorer._std_in_dist:.5f} "
-          f"over {obs_arr.shape[0]} samples")
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     scorer.save_stats(args.out)
-    print(f"[calibrate-fwd] saved -> {args.out}")
+    print(f"calibrated on {obs_arr.shape[0]} in-distribution samples")
 
 
 if __name__ == "__main__":

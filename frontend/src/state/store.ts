@@ -1,7 +1,6 @@
 import { create } from "zustand";
 
 export interface TickPayload {
-  t: number;
   step: number;
   joint_q: number[];
   joint_qd: number[];
@@ -25,14 +24,12 @@ export interface TickPayload {
     size: number;
     alpha: number;
   };
-  training: { active: boolean; loss: number | null; ep_rew_mean: number | null };
 }
 
 interface DemoStore {
   connected: boolean;
   latest: TickPayload | null;
   rewardHistory: { step: number; r: number; cum: number }[];
-  oodHistory: { step: number; score: number }[];
   send: (msg: object) => void;
   setSender: (fn: (msg: object) => void) => void;
   ingest: (p: TickPayload) => void;
@@ -42,11 +39,10 @@ interface DemoStore {
 
 const MAX_HISTORY = 400;
 
-export const useDemoStore = create<DemoStore>((set, get) => ({
+export const useDemoStore = create<DemoStore>((set) => ({
   connected: false,
   latest: null,
   rewardHistory: [],
-  oodHistory: [],
   send: () => {},
   setSender: (fn) => set({ send: fn }),
   setConnected: (b) => set({ connected: b }),
@@ -54,9 +50,7 @@ export const useDemoStore = create<DemoStore>((set, get) => ({
     set((s) => {
       const rh = [...s.rewardHistory, { step: p.step, r: p.reward, cum: p.cumulative_reward }];
       if (rh.length > MAX_HISTORY) rh.shift();
-      const oh = [...s.oodHistory, { step: p.step, score: p.ood_score }];
-      if (oh.length > MAX_HISTORY) oh.shift();
-      return { latest: p, rewardHistory: rh, oodHistory: oh };
+      return { latest: p, rewardHistory: rh };
     }),
-  reset: () => set({ latest: null, rewardHistory: [], oodHistory: [] }),
+  reset: () => set({ latest: null, rewardHistory: [] }),
 }));

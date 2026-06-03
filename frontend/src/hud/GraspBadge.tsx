@@ -15,7 +15,7 @@ export function GraspBadge() {
           transition={{ type: "spring", stiffness: 280, damping: 18 }}
         >
           <span className="grasp-dot" />
-          {phase === "lifting" ? "GRASPED — LIFTING" : "OBJECT SECURED"}
+          {phase === "lifting" ? "GRASPED: LIFTING" : "OBJECT SECURED"}
         </motion.div>
       )}
     </AnimatePresence>

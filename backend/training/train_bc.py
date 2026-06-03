@@ -1,7 +1,6 @@
-"""Behavior cloning: supervised MLP that maps obs -> IK action.
-
-Saves an SB3-compatible policy state-dict plus per-fraction snapshots for the
-demo scrubber.
+"""Behaviour cloning: train an MLP to map observations to the IK demonstrator's
+actions. Snapshots at several points during training feed the demo's progression
+scrubber, which shows the policy improving from random to smooth control.
 """
 from __future__ import annotations
 
@@ -11,8 +10,6 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
-
-from backend.envs import ObjectDescriptor
 
 
 SNAPSHOT_FRACTIONS = (0.0, 0.20, 0.40, 0.70, 1.0)
@@ -59,12 +56,12 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     fraction_done = {f: False for f in SNAPSHOT_FRACTIONS}
 
-    # snapshot at epoch=0 BEFORE training: untrained
     def save_snap(frac: float):
         path = out_dir / f"bc_policy_{int(frac * 100):03d}.pt"
         torch.save({"state_dict": model.state_dict(), "obs_dim": obs_dim, "action_dim": action_dim}, path)
-        print(f"[bc] snap {frac:.2f} -> {path.name}")
+        print(f"saved {path.name}")
 
+    # the 0% snapshot is the untrained baseline used in the evaluation
     save_snap(0.0)
     fraction_done[0.0] = True
 
@@ -89,11 +86,10 @@ def main():
                 save_snap(f)
                 fraction_done[f] = True
 
-    # ensure final saved
     save_snap(1.0)
     final = out_dir / "bc_policy_final.pt"
     torch.save({"state_dict": model.state_dict(), "obs_dim": obs_dim, "action_dim": action_dim}, final)
-    print(f"[bc] final -> {final.name}")
+    print(f"saved {final.name}")
 
 
 if __name__ == "__main__":

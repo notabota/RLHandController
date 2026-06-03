@@ -1,14 +1,13 @@
-"""Franka reach environment with configurable target object morphology.
+"""Reaching environment for a 3-DOF arm.
 
-State includes joint pos/vel, end-effector xyz, target xyz, and object descriptor
-features (shape one-hot, color rgb, size, transparency). Object descriptor enables
-OOD scoring at inference time: in-distribution objects are red opaque cubes of
-nominal size; OOD objects vary along any descriptor axis.
+The observation carries joint state, end-effector and target positions, and a
+descriptor of the target object. The descriptor is what makes out-of-distribution
+detection possible: in-distribution objects are red opaque cubes, and any change
+to colour, shape, size, or transparency moves the observation off-distribution.
 """
 from __future__ import annotations
 
-import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
@@ -105,7 +104,7 @@ class ObjectDescriptor:
 
     @staticmethod
     def feature_dim() -> int:
-        return len(ObjectDescriptor.SHAPES) + 3 + 2  # 4 + 3 + 2 = 9
+        return len(ObjectDescriptor.SHAPES) + 3 + 2
 
 
 class ReachEnv(gym.Env):
@@ -124,7 +123,7 @@ class ReachEnv(gym.Env):
         self._rng = np.random.default_rng(seed)
         self._build_model()
 
-        n_obs = 3 + 3 + 3 + 3 + 3 + ObjectDescriptor.feature_dim()  # q, qd, ee, target, err, obj_feat
+        n_obs = 5 * 3 + ObjectDescriptor.feature_dim()
         self.observation_space = spaces.Box(low=-np.inf, high=np.inf, shape=(n_obs,), dtype=np.float32)
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(3,), dtype=np.float32)
 
@@ -153,7 +152,6 @@ class ReachEnv(gym.Env):
         mujoco.mj_forward(self.model, self.data)
 
     def _sample_target(self) -> np.ndarray:
-        # reliable reach zone for the cloned policy
         r = self._rng.uniform(0.24, 0.34)
         theta = self._rng.uniform(-0.8, 0.8)
         z = self._rng.uniform(0.15, 0.26)
@@ -186,24 +184,21 @@ class ReachEnv(gym.Env):
         prev_target = self.data.xpos[self._obj_body_id].copy()
         prev_dist = float(np.linalg.norm(prev_ee - prev_target))
 
-        # action in [-1,1] -> target joint angles (scaled to keep policy outputs smooth)
         self.data.ctrl[:] = action * np.array([1.5, 1.0, 1.4])
-        for _ in range(5):  # 5x sim substeps per env step => 50Hz control
+        for _ in range(5):
             mujoco.mj_step(self.model, self.data)
         self._step_count += 1
         ee = self.data.site_xpos[self._ee_site_id]
         target = self.data.xpos[self._obj_body_id]
         dist = float(np.linalg.norm(ee - target))
 
-        # simple dense reward: stronger signal as arm approaches target
         reward = -dist - 0.0005 * float(np.square(action).sum())
         success = dist < 0.05
         if success:
-            reward += 1.0  # per-step bonus while at target
-        terminated = False  # never terminate, let server manage episodes
+            reward += 1.0
         truncated = self._step_count >= self.max_steps
         info = {"dist": dist, "success": success}
-        return self._obs(), reward, terminated, truncated, info
+        return self._obs(), reward, False, truncated, info
 
     @property
     def ee_xyz(self) -> np.ndarray:
